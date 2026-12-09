@@ -1,0 +1,6 @@
+
+customerID,Contract,tenure,MonthlyCharges,InternetService
+CUST-001,Month-to-month,8,85,Fiber optic
+CUST-002,One year,22,65,DSL
+CUST-003,Month-to-month,4,92,Fiber optic
+CUST-004,Two year,36,48,No
