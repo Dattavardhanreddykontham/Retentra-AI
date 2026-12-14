@@ -7,6 +7,7 @@ import Customers from "./pages/Customers";
 import Predictions from "./pages/Predictions";
 import CSVUpload from "./pages/CSVUpload";
 import History from "./pages/History";
+import Simulator from "./pages/Simulator";
 
 function App() {
   const [activePage, setActivePage] = useState("Dashboard");
@@ -23,6 +24,7 @@ function App() {
       {activePage === "Predictions" && <Predictions />}
       {activePage === "CSV Upload" && <CSVUpload />}
       {activePage === "History" && <History />}
+      {activePage === "Simulator" && <Simulator />}
     </div>
   );
 }

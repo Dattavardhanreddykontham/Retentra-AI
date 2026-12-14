@@ -18,7 +18,11 @@ from schemas import (
     CustomerResponse,
     PredictionRequest,
     PredictionResponse,
-    PredictionHistoryResponse
+    PredictionHistoryResponse,
+    SimulationRequest,
+    SimulationResponse,
+    ExplanationResponse,
+    FeatureContribution,
 )
 app = FastAPI(
     title ="Retentra AI API",
@@ -313,3 +317,149 @@ def get_dashboard_stats(
         },
         "recent_high_risk": recent_high_risk,
     }
+
+@app.post(
+    "/predict/simulate",
+    response_model=SimulationResponse,
+)
+def simulate_churn(request: SimulationRequest):
+
+    # Original customer information
+    original_data = {
+        "Contract": request.original.contract,
+        "tenure": request.original.tenure,
+        "MonthlyCharges": request.original.monthly_charges,
+        "InternetService": request.original.internet_service,
+    }
+
+    # Hypothetical customer information
+    scenario_data = {
+        "Contract": request.scenario.contract,
+        "tenure": request.scenario.tenure,
+        "MonthlyCharges": request.scenario.monthly_charges,
+        "InternetService": request.scenario.internet_service,
+    }
+
+    # Predict both scenarios using the existing model
+    input_data = pd.DataFrame([
+        original_data,
+        scenario_data,
+    ])
+
+    probabilities = churn_model.predict_proba(
+        input_data
+    )[:, 1]
+
+    original_probability = float(probabilities[0])
+    scenario_probability = float(probabilities[1])
+
+    # Difference measured in percentage points
+    difference = (
+        scenario_probability - original_probability
+    ) * 100
+
+    return {
+        "original_probability": round(
+            original_probability, 4
+        ),
+        "scenario_probability": round(
+            scenario_probability, 4
+        ),
+        "difference_percentage_points": round(
+            difference, 2
+        ),
+    }
+
+
+@app.post(
+    "/predict/explain",
+    response_model=ExplanationResponse,
+)
+def explain_prediction(customer: PredictionRequest):
+
+    # Prepare the same four features used during training.
+    input_data = pd.DataFrame([
+        {
+            "Contract": customer.contract,
+            "tenure": customer.tenure,
+            "MonthlyCharges": customer.monthly_charges,
+            "InternetService": customer.internet_service,
+        }
+    ])
+
+    # Access the preprocessing and classifier steps.
+    preprocessor = churn_model.named_steps["preprocessor"]
+    classifier = churn_model.named_steps["classifier"]
+
+    # This explanation method requires Logistic Regression.
+    if not hasattr(classifier, "coef_"):
+        raise HTTPException(
+            status_code=500,
+            detail="Model does not support coefficient explanations.",
+        )
+
+    # Transform the customer exactly as during training.
+    transformed = preprocessor.transform(input_data)
+
+    if hasattr(transformed, "toarray"):
+        transformed = transformed.toarray()
+
+    values = transformed[0]
+    coefficients = classifier.coef_[0]
+    feature_names = preprocessor.get_feature_names_out()
+
+    # Contribution of each encoded model feature.
+    encoded_contributions = values * coefficients
+
+    grouped = {
+        "Contract Type": 0.0,
+        "Tenure": 0.0,
+        "Monthly Charges": 0.0,
+        "Internet Service": 0.0,
+    }
+
+    # Combine one-hot encoded categories into readable groups.
+    for name, contribution in zip(
+        feature_names, encoded_contributions
+    ):
+        name = str(name)
+        contribution = float(contribution)
+
+        if name.startswith("categorical__Contract_"):
+            grouped["Contract Type"] += contribution
+
+        elif name.startswith("categorical__InternetService_"):
+            grouped["Internet Service"] += contribution
+
+        elif name == "numerical__tenure":
+            grouped["Tenure"] += contribution
+
+        elif name == "numerical__MonthlyCharges":
+            grouped["Monthly Charges"] += contribution
+
+        else:
+            raise ValueError(
+                f"Unexpected model feature: {name}"
+            )
+
+    probability = float(
+        churn_model.predict_proba(input_data)[0][1]
+    )
+
+    contributions = [
+        {
+            "feature": feature,
+            "contribution": round(value, 4),
+        }
+        for feature, value in grouped.items()
+    ]
+
+    return {
+        "churn_probability": round(probability, 4),
+        "baseline_log_odds": round(
+            float(classifier.intercept_[0]), 4
+        ),
+        "contributions": contributions,
+        "model_name": "Logistic Regression",
+    }
+

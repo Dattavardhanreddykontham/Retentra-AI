@@ -179,3 +179,74 @@ export async function getDashboardStats(): Promise<DashboardStats> {
 
   return response.json();
 }
+
+
+export type SimulationInput = {
+  original: PredictionInput;
+  scenario: PredictionInput;
+};
+
+export type SimulationResult = {
+  original_probability: number;
+  scenario_probability: number;
+  difference_percentage_points: number;
+};
+
+export async function simulateChurn(
+  data: SimulationInput
+): Promise<SimulationResult> {
+  const response = await fetch(
+    `${API_BASE_URL}/predict/simulate`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(data),
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error(
+      `Simulation failed (HTTP ${response.status})`
+    );
+  }
+
+  return response.json();
+}
+
+
+export type FeatureContribution = {
+  feature: string;
+  contribution: number;
+};
+
+export type ExplanationResult = {
+  churn_probability: number;
+  baseline_log_odds: number;
+  contributions: FeatureContribution[];
+  model_name: string;
+};
+
+export async function explainChurn(
+  customer: PredictionInput
+): Promise<ExplanationResult> {
+  const response = await fetch(
+    `${API_BASE_URL}/predict/explain`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(customer),
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error(
+      `Explanation failed (HTTP ${response.status})`
+    );
+  }
+
+  return response.json();
+}

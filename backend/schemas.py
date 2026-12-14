@@ -37,3 +37,28 @@ class PredictionHistoryResponse(PredictionResponse):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+
+class SimulationRequest(BaseModel):
+    original: PredictionRequest
+    scenario: PredictionRequest
+
+
+class SimulationResponse(BaseModel):
+    original_probability: float
+    scenario_probability: float
+    difference_percentage_points: float
+
+
+
+class FeatureContribution(BaseModel):
+    feature: str
+    contribution: float
+
+
+class ExplanationResponse(BaseModel):
+    churn_probability: float
+    baseline_log_odds: float
+    contributions: list[FeatureContribution]
+    model_name: str

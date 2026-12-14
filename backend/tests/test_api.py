@@ -102,3 +102,54 @@ def test_get_prediction_history(client):
 
     assert response.status_code == 200
     assert response.json() == []
+
+
+
+def test_simulator(client):
+    customer = {
+        "contract": "Month-to-month",
+        "tenure": 4,
+        "monthly_charges": 95,
+        "internet_service": "Fiber optic",
+    }
+
+    response = client.post(
+        "/predict/simulate",
+        json={
+            "original": customer,
+            "scenario": {
+                **customer,
+                "contract": "One year",
+            },
+        },
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert 0 <= data["original_probability"] <= 1
+    assert 0 <= data["scenario_probability"] <= 1
+    assert "difference_percentage_points" in data
+
+
+def test_explainable_ai(client):
+    customer = {
+        "contract": "Month-to-month",
+        "tenure": 4,
+        "monthly_charges": 95,
+        "internet_service": "Fiber optic",
+    }
+
+    response = client.post(
+        "/predict/explain",
+        json=customer,
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert 0 <= data["churn_probability"] <= 1
+    assert len(data["contributions"]) == 4
+    assert data["model_name"] == "Logistic Regression"

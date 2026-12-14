@@ -1,154 +1,170 @@
-
 # Retentra AI
+
 ### Customer Churn Prediction & Retention Intelligence
 
-Retentra AI is a full-stack machine learning web application
-designed to predict customer churn and help businesses identify
-customers who may be at risk of leaving.
+Retentra AI is a full-stack machine learning web application that estimates the probability of customer churn and helps users explore potential retention strategies. It combines a React frontend, FastAPI backend, SQLite database, and a trained Logistic Regression model.
 
-The application combines a React frontend, FastAPI backend,
-SQLite database, and a trained machine learning model.
+The application is an **academic decision-support prototype**, not a production-ready customer retention system.
 
-## Features
+## Key Features
 
-- Interactive dashboard with customer and prediction statistics
-- Customer management with search and record creation
-- Machine learning-based customer churn prediction
-- Churn probability and risk classification
-- Suggested customer retention actions
-- CSV batch prediction for multiple customers
-- Persistent prediction history
-- REST API with interactive Swagger documentation
+- **Dashboard:** Customer statistics, prediction counts, risk distribution, and recent high-risk predictions.
+- **Customer Management:** View, search, and create customer records.
+- **Individual Churn Prediction:** Estimate churn probability, predicted churn outcome, and risk level from four customer attributes.
+- **Explainable AI:** Display grouped Logistic Regression feature contributions for an individual prediction, showing which inputs increase or decrease the model's churn log-odds.
+- **What-If Churn Simulator:** Compare the original customer attributes with hypothetical changes and display the predicted probability difference in **percentage points**.
+- **CSV Batch Prediction:** Upload customer records in CSV format and generate predictions for up to 500 customers per batch.
+- **Downloadable Retention Report:** Export batch results as a CSV containing customer attributes, churn probabilities, risk levels, predicted outcomes, and rule-based suggested retention actions.
+- **Prediction History:** View previously saved predictions.
+- **Interactive API Documentation:** Explore and test endpoints through FastAPI Swagger UI.
+
+### What-If Simulator
+
+The simulator sends an original customer profile and a modified scenario to `POST /predict/simulate`. Both are evaluated using the same trained model. The difference is reported as:
+
+`(scenario churn probability - original churn probability) × 100`
+
+A negative value indicates a lower *predicted* churn probability in the hypothetical scenario. Simulations do not create prediction-history entries. **These comparisons are model associations, not evidence that the change would cause a reduction in churn.**
+
+### Explainable AI
+
+`POST /predict/explain` transforms the customer's inputs with the deployed model's preprocessing pipeline and calculates grouped feature contributions from the Logistic Regression coefficients. The explanation covers:
+
+- Contract Type
+- Tenure (Months)
+- Monthly Charges
+- Internet Service
+
+Contributions are measured in **log-odds**, not churn percentage points. Positive contributions increase the model's churn score; negative contributions decrease it. The contributions and model intercept describe the prediction calculation, not causal relationships. Requesting an explanation does not add another prediction-history entry.
+
+### Retention Report
+
+After running batch prediction on the **CSV Upload** page, select **Download Retention Report** to export a CSV with:
+
+`CustomerID, Contract, Tenure, MonthlyCharges, InternetService, ChurnProbability, RiskLevel, PredictedChurn, RecommendedAction, Model`
+
+Recommended actions are determined by application-defined risk rules. They are **not generated or validated by a separate recommendation model**. Batch predictions still follow the existing prediction-history behavior.
 
 ## Technology Stack
 
-### Frontend
-- React
-- TypeScript
-- Tailwind CSS
-- Vite
-
-### Backend
-- Python 3.12
-- FastAPI
-- SQLAlchemy
-- SQLite
-- Pydantic
-
-### Machine Learning
-- pandas
-- NumPy
-- scikit-learn
-- Logistic Regression
-- Random Forest
-- joblib
-
-### Testing and Development
-- pytest
-- Git
-- Figma
-- Visual Studio Code
+| Layer | Technologies |
+|---|---|
+| Frontend | React, TypeScript, Tailwind CSS, Vite, Papa Parse |
+| Backend | Python 3.12, FastAPI, Pydantic |
+| Persistence | SQLite, SQLAlchemy |
+| Machine Learning | pandas, NumPy, scikit-learn, joblib |
+| Model evaluation | Logistic Regression, Random Forest |
+| Testing and tools | pytest, Git, Figma, Visual Studio Code |
 
 ## Machine Learning
 
 ### Dataset
 
-IBM Telco Customer Churn Dataset
+**IBM Telco Customer Churn dataset**
 
-- Total records: 7,043
-- Non-churned customers: 5,174
-- Churned customers: 1,869
+| Class | Records |
+|---|---:|
+| No churn | 5,174 |
+| Churn | 1,869 |
+| **Total** | **7,043** |
 
-### Input Features
+### Model Inputs
 
-The initial prediction model uses four features:
+The deployed model uses four inputs:
 
-1. Contract Type
-2. Tenure (Months)
-3. Monthly Charges
-4. Internet Service
+| API field | Model dataset column | Description |
+|---|---|---|
+| `contract` | `Contract` | Month-to-month, One year, or Two year |
+| `tenure` | `tenure` | Number of months as a customer |
+| `monthly_charges` | `MonthlyCharges` | Monthly bill amount |
+| `internet_service` | `InternetService` | Fiber optic, DSL, or No |
 
-### Model Comparison
+### Initial Model Comparison
 
 | Metric | Logistic Regression | Random Forest |
-|--------|---------------------|---------------|
+|---|---:|---:|
 | Accuracy | 77.50% | 75.66% |
 | Precision | 59.41% | 54.92% |
 | Recall | 48.13% | 46.26% |
 | F1-score | 53.18% | 50.22% |
 | ROC-AUC | 83.28% | 77.98% |
 
-Logistic Regression was selected for deployment because it
-achieved the higher ROC-AUC in the initial evaluation.
+**Logistic Regression** was selected for deployment because it achieved the higher ROC-AUC in the initial evaluation. The deployed model is stored at `ml/saved_models/churn_model.joblib` and uses a preprocessing pipeline followed by the classifier.
 
-The model uses a 0.5 binary classification threshold.
+The binary churn decision uses a **0.50 threshold**. The UI's separate risk categories are application-defined:
 
-Risk categories are assigned using application rules:
+| Predicted churn probability | Risk level |
+|---|---|
+| Below 40% | Low |
+| 40% to below 70% | Medium |
+| 70% and above | High |
 
-- Low Risk: below 40%
-- Medium Risk: 40% to below 70%
-- High Risk: 70% and above
+These risk cutoffs and retention suggestions are demonstration rules, not learned by the model.
 
-These risk thresholds and retention recommendations are
-application-defined, not learned directly by the ML model.
+### Limitations
 
-### Model Limitations
-
-The model currently uses four customer features, and its
-churn-class recall is approximately 48% at the default
-classification threshold.
-
-This is a demonstration model and is not intended to make
-automated business decisions without further validation.
+- The model uses only four customer attributes and omits other potentially relevant factors.
+- Initial churn-class recall was approximately **48%**, so some customers who actually churn may be missed.
+- Risk probabilities are model estimates; calibration and deployment performance have not been established for a real business population.
+- What-if comparisons and feature explanations **do not demonstrate causation**.
+- Retention actions are rule-based suggestions, not empirically tested interventions.
+- The project is designed for academic demonstration rather than real-world automated business decisions.
 
 ## Project Structure
 
+```text
 Retentra-AI/
-  backend/
-    main.py
-    database.py
-    models.py
-    schemas.py
-    requirements.txt
-    tests/
-      test_api.py
+├── backend/
+│   ├── main.py
+│   ├── database.py
+│   ├── models.py
+│   ├── schemas.py
+│   ├── requirements.txt
+│   └── tests/
+│       └── test_api.py
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── pages/
+│   │   │   ├── Dashboard.tsx
+│   │   │   ├── Customers.tsx
+│   │   │   ├── Predictions.tsx
+│   │   │   ├── Simulator.tsx
+│   │   │   ├── CSVUpload.tsx
+│   │   │   └── History.tsx
+│   │   └── services/
+│   │       └── api.ts
+│   └── package.json
+├── ml/
+│   ├── explore_data.py
+│   ├── train_model.py
+│   └── saved_models/
+│       ├── churn_model.joblib
+│       └── model_comparision.csv
+├── data/
+│   ├── telco_churn.csv
+│   └── sample_customers.csv
+└── README.md
+```
 
-  frontend/
-    src/
-      components/
-      pages/
-      services/
-        api.ts
+## Installation and Local Development
 
-  ml/
-    explore_data.py
-    train_model.py
-    saved_models/
-      churn_model.joblib
-      model_comparison.csv
+### Requirements
 
-  data/
-    telco_churn.csv
-    sample_customers.csv
-
-  README.md
-
-## Installation
-
-### Prerequisites
-
-- Python 3.12
+- Python **3.12**
 - Node.js and npm
 - Git
 
 ### 1. Clone the repository
 
-Clone this repository using its GitHub URL and open the
-Retentra-AI folder.
+```powershell
+git clone https://github.com/Dattavardhanreddykontham/Retentra-AI.git
+cd Retentra-AI
+```
 
-### 2. Backend Setup
+### 2. Start the backend
 
-From the project root:
+Open a PowerShell terminal in the project root:
 
 ```powershell
 cd backend
@@ -157,17 +173,14 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m uvicorn main:app --reload
 ```
 
-The FastAPI backend runs at:
+- Backend: http://127.0.0.1:8000
+- Swagger UI: http://127.0.0.1:8000/docs
 
-http://127.0.0.1:8000
+The backend loads the committed model artifact from `ml/saved_models/` and uses a local SQLite database.
 
-Swagger API documentation:
+### 3. Start the frontend
 
-http://127.0.0.1:8000/docs
-
-### 3. Frontend Setup
-
-Open another terminal from the project root:
+Open a **second PowerShell terminal** in the project root:
 
 ```powershell
 cd frontend
@@ -175,56 +188,114 @@ npm.cmd install
 npm.cmd run dev
 ```
 
-Open:
+Frontend: http://localhost:5173
 
-http://localhost:5173
+### 4. Run the checks
 
-### 4. Run Automated Tests
-
-From the backend directory:
+From `frontend/`:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest tests/test_api.py -v
+npm.cmd run lint
+npm.cmd run build
 ```
 
-The automated tests use an isolated SQLite test database.
+From `backend/`:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests\test_api.py -v
+```
+
+Run backend tests from the **backend directory** so that imports such as `from database import ...` resolve correctly. Tests use an isolated SQLite test database.
 
 ## API Endpoints
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | /health | Backend health check |
-| GET | /customers | Retrieve customers |
-| POST | /customers | Create a customer |
-| POST | /predict | Individual churn prediction |
-| POST | /predict/batch | Batch churn prediction |
-| GET | /predictions/history | Retrieve prediction history |
-| GET | /dashboard/stats | Retrieve dashboard statistics |
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/` | Welcome message |
+| GET | `/health` | Backend health check |
+| GET | `/customers` | List customers |
+| POST | `/customers` | Add a customer |
+| POST | `/predict` | Predict one customer's churn and save history |
+| POST | `/predict/batch` | Predict multiple customers |
+| POST | `/predict/simulate` | Compare original and hypothetical scenarios without saving history |
+| POST | `/predict/explain` | Return a customer's Logistic Regression feature contributions without saving history |
+| GET | `/predictions/history` | Retrieve prediction history |
+| GET | `/dashboard/stats` | Retrieve dashboard metrics |
 
-## Testing
+### Example: What-If Simulation
 
-Automated API tests cover:
+`POST /predict/simulate`
 
-- Health checks
+```json
+{
+  "original": {
+    "contract": "Month-to-month",
+    "tenure": 4,
+    "monthly_charges": 95,
+    "internet_service": "Fiber optic"
+  },
+  "scenario": {
+    "contract": "One year",
+    "tenure": 4,
+    "monthly_charges": 95,
+    "internet_service": "Fiber optic"
+  }
+}
+```
+
+The response includes `original_probability`, `scenario_probability`, and `difference_percentage_points`.
+
+### Example: Explainable AI
+
+`POST /predict/explain`
+
+```json
+{
+  "contract": "Month-to-month",
+  "tenure": 4,
+  "monthly_charges": 95,
+  "internet_service": "Fiber optic"
+}
+```
+
+The response includes the predicted churn probability, model intercept, and grouped feature contributions. The exact values depend on the saved model and the supplied inputs.
+
+## Testing Status
+
+The following **five existing backend tests** were confirmed passing in the user's latest test run:
+
+- Health check
 - Customer retrieval
-- Valid ML predictions
-- Invalid prediction requests
+- Individual prediction
+- Invalid prediction request
 - Prediction history retrieval
 
-Additional manual testing verified customer creation,
-duplicate prevention, batch prediction, and dashboard updates.
+The What-If Simulator, Explainable AI, and CSV report were also manually exercised in the web application. Dedicated automated tests for the two new API endpoints should be included and run before claiming expanded regression coverage.
 
-## Future Improvements
+The frontend lint and production build also completed without errors in the latest local verification.
 
-- Improve churn recall and probability calibration
-- Introduce additional customer features
-- Associate saved predictions with customer IDs
-- Evaluate and refine risk thresholds
-- Add model monitoring and retraining
-- Expand automated test coverage
+## Live Demo Walkthrough
+
+1. **Dashboard:** Review the overview and customer risk distribution.
+2. **Customers:** Browse and search customer records.
+3. **Predictions:** Generate a churn score and select **Explain This Prediction**.
+4. **Simulator:** Modify contract or other customer attributes and compare the resulting predicted probabilities.
+5. **CSV Upload:** Import `data/sample_customers.csv`, run batch prediction, and download the retention report.
+6. **History:** Review saved predictions, noting that simulations and explanations do not create new history entries.
+
+## Possible Future Improvements
+
+- Improve recall and evaluate probability calibration.
+- Expand the input feature set and evaluate additional models.
+- Associate prediction-history entries with customer IDs.
+- Validate and potentially refine risk thresholds and retention actions.
+- Add automated tests for new endpoints, CSV report behavior, and frontend interactions.
+- Add model monitoring, drift detection, and a retraining workflow.
 
 ## Project Status
 
-The core full-stack MVP has been implemented and tested
-locally. Final repository documentation and publishing
-are in progress.
+**Full-stack academic prototype implemented and locally demonstrated.** The application includes the original churn prediction workflow plus What-If Simulation, Explainable AI, and downloadable CSV retention reports. Deployment to a production environment and real-world business validation are outside the project's current scope.
+
+## Repository
+
+https://github.com/Dattavardhanreddykontham/Retentra-AI

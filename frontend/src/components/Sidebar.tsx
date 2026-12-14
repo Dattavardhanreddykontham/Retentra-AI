@@ -2,6 +2,7 @@ const menuItems = [
     "Dashboard",
     "Customers",
     "Predictions",
+    "Simulator",
     "CSV Upload",
     "History",
 ];
