@@ -262,17 +262,26 @@ The response includes the predicted churn probability, model intercept, and grou
 
 ## Testing Status
 
-The following **five existing backend tests** were confirmed passing in the user's latest test run:
+The backend test suite contains **seven planned regression checks**: the five existing tests and two additional tests for the new machine-learning endpoints.
 
-- Health check
-- Customer retrieval
-- Individual prediction
-- Invalid prediction request
-- Prediction history retrieval
+| Test | What it verifies | Verification status |
+|---|---|---|
+| `test_health` | API health endpoint | Passed |
+| `test_get_customers` | Customer retrieval | Passed |
+| `test_prediction` | Individual churn prediction | Passed |
+| `test_invalid_prediction` | Invalid prediction input is rejected | Passed |
+| `test_get_prediction_history` | Prediction-history retrieval | Passed |
+| `test_simulator` | `POST /predict/simulate` returns both probabilities and their difference | Add and run |
+| `test_explainable_ai` | `POST /predict/explain` returns probability and four grouped feature contributions | Add and run |
 
-The What-If Simulator, Explainable AI, and CSV report were also manually exercised in the web application. Dedicated automated tests for the two new API endpoints should be included and run before claiming expanded regression coverage.
+**Last confirmed pytest result: 5 passed, 1 deprecation warning.** The two additional tests have been provided for inclusion in `backend/tests/test_api.py`, but a passing run of all seven has **not yet been confirmed**. After adding them, run:
 
-The frontend lint and production build also completed without errors in the latest local verification.
+```powershell
+cd C:\Users\datta\Retentra-AI\backend
+.\.venv\Scripts\python.exe -m pytest tests\test_api.py -v
+```
+
+The expected result, once both additions pass, is `7 passed`. Update the verification status in this section after that run. The What-If Simulator, Explainable AI, and CSV report have also been exercised manually in the UI. Frontend lint and production build were reported successful.
 
 ## Live Demo Walkthrough
 
@@ -289,7 +298,7 @@ The frontend lint and production build also completed without errors in the late
 - Expand the input feature set and evaluate additional models.
 - Associate prediction-history entries with customer IDs.
 - Validate and potentially refine risk thresholds and retention actions.
-- Add automated tests for new endpoints, CSV report behavior, and frontend interactions.
+- Extend automated coverage for CSV report downloads, frontend interactions, and prediction-history invariants.
 - Add model monitoring, drift detection, and a retraining workflow.
 
 ## Project Status
